@@ -10,9 +10,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    env:
-      JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
-
     steps:
       - name: Get source code
         uses: actions/checkout@v4
@@ -33,6 +30,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses-dev cmake libffi-dev libssl-dev libltdl-dev
 
+      - name: Prepare Android SDK
+        run: |
+          sudo chown -R "$USER" "$ANDROID_HOME"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ls "$ANDROID_HOME" || true
+          yes | "$SDKM" --sdk_root="$ANDROID_HOME" --licenses || true
+          "$SDKM" --sdk_root="$ANDROID_HOME" "platforms;android-33" "build-tools;34.0.0" || true
+          ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" || true
+
+      - name: Point Buildozer to this SDK
+        run: |
+          sed -i '/^\[app\]/a android.skip_update = True' buildozer.spec
+          sed -i '/^\[app\]/a android.sdk_path = /usr/local/lib/android/sdk' buildozer.spec
+          cat buildozer.spec
+
       - name: Install Buildozer
         run: |
           pip install --upgrade pip
@@ -40,10 +52,7 @@ jobs:
           pip install git+https://github.com/kivy/buildozer.git
 
       - name: Build APK
-        run: |
-          echo "JAVA_HOME=$JAVA_HOME"
-          java -version
-          buildozer -v android debug
+        run: buildozer -v android debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

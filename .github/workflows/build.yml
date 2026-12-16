@@ -33,10 +33,22 @@ jobs:
       - name: Prepare Android SDK
         run: |
           sudo chown -R "$USER" "$ANDROID_HOME"
-          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          ls "$ANDROID_HOME" || true
-          yes | "$SDKM" --sdk_root="$ANDROID_HOME" --licenses || true
-          "$SDKM" --sdk_root="$ANDROID_HOME" "platforms;android-33" "build-tools;34.0.0" || true
+          REAL="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$REAL" --sdk_root="$ANDROID_HOME" --licenses || true
+          "$REAL" --sdk_root="$ANDROID_HOME" "platforms;android-33" "build-tools;34.0.0" || true
+          rm -rf "$ANDROID_HOME/tools"
+          mkdir -p "$ANDROID_HOME/tools/bin"
+          cat > "$ANDROID_HOME/tools/bin/sdkmanager" <<EOF
+          #!/bin/bash
+          for a in "\$@"; do
+            case "\$a" in
+              build-tools\;*rc*) echo "skipping \$a"; exit 0;;
+            esac
+          done
+          exec "$REAL" "\$@"
+          EOF
+          chmod +x "$ANDROID_HOME/tools/bin/sdkmanager"
+          cat "$ANDROID_HOME/tools/bin/sdkmanager"
           ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" || true
 
       - name: Point Buildozer to this SDK
